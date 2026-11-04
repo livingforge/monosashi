@@ -35,7 +35,7 @@ vendoring trust profile, network isolation guarantees, CVE response policy, and 
 ```bash
 # 1. Repo build + self-test (needs the dev dependencies):
 npm ci            # install locked dev deps exactly (typescript, @types/node, toon)
-npm run build     # tsc → dist/ → build-skill.mjs → .claude/ + .github/ bundles
+npm run build     # tsc → dist/ → build-skill.mjs → .claude/ + .github/ + .agents/ + .codex/ bundles
 npm test          # tsc + node --test over dist/__tests__ (the deterministic core)
 
 # 2. Run a shipped skill with NO install (dependency-free bundle):

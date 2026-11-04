@@ -155,7 +155,8 @@ export function guessDeclaredType(relPaths) {
 }
 /** Enumerate sub-artifact boundaries so the orchestrator can choose scope instead of
  *  flattening a heterogeneous folder into one "type". Detects skills (skills/<name>/SKILL.md),
- *  agents (.claude/agents/[<pack>/]*.md, *.agent.md), the triggers/ harness layer, and top-level docs. */
+ *  agents (.claude/agents/[<pack>/]*.md, *.agent.md, Codex .codex/agents/*.toml), the triggers/
+ *  harness layer, and top-level docs. */
 export function enumerateArtifacts(relPaths) {
     const paths = relPaths.map((p) => p.split(sep).join("/"));
     const artifacts = [];
@@ -169,8 +170,10 @@ export function enumerateArtifacts(relPaths) {
     }
     for (const p of paths) {
         // `agents/<file>.md` and `agents/<pack>/<file>.md` (build-skill emits agents into a PACK
-        // namespace subfolder), plus the GitHub `*.agent.md` suffix layout.
-        if ((/(^|\/)agents?\/(?:[^/]+\/)*[^/]+\.md$/i.test(p) || /\.agent\.md$/i.test(p)) && !seen.has("agent:" + p)) {
+        // namespace subfolder), plus the GitHub `*.agent.md` suffix layout and Codex custom agents
+        // (one TOML file each, flat in `.codex/agents/`).
+        const isAgent = /(^|\/)agents?\/(?:[^/]+\/)*[^/]+\.md$/i.test(p) || /\.agent\.md$/i.test(p) || /(^|\/)agents\/[^/]+\.toml$/i.test(p);
+        if (isAgent && !seen.has("agent:" + p)) {
             seen.add("agent:" + p);
             artifacts.push({ type: "agent", path: p });
         }

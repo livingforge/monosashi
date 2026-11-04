@@ -8,7 +8,7 @@ source-of-truth 方式)、本ファイルは build 生成物。`src/__tests__/tr
 パース、そして各行の **照合シンボル (anchors)** が引用ソース本文に逐語で存在すること(関数名の改名・テストの
 空洞化も binding 失敗として検出)。グラフ整合(基準カバー・親リンク・層順)は renderTraceability が単独で担保。
 
-- 項目数: 87(requirement: 15 / spec: 43 / acceptance: 29)
+- 項目数: 88(requirement: 15 / spec: 43 / acceptance: 30)
 - ルーブリック基準: 23(全件カバー済み)
 
 ## ルーブリック基準カバレッジ(criterion → 紐づく仕様)
@@ -133,6 +133,7 @@ source-of-truth 方式)、本ファイルは build 生成物。`src/__tests__/tr
 | `ACC-DOC-TOOLS-DRIFT` | tools.md ↔ scripts/*.mjs ドリフト検出 | doc-tools-conformance.test | — | SPEC-G4 | `skill-src/monosashi-eval/docs/tools.md` | `src/__tests__/doc-tools-conformance.test.ts` | — |
 | `ACC-NOEXEC-GRANT` | 実行/spawn は conductor のみ・他は静的読者 | self-conformance.test | — | SPEC-DEF-L1<br>SPEC-A3 | `skill-src/agents/monosashi-conductor/claude.yaml` | `src/__tests__/self-conformance.test.ts` | — |
 | `ACC-JUDGE-PACKONLY` | judge は全走査ツールを持たない(§7 no-re-read) | self-conformance.test<br>framework §7 | — | SPEC-JUDGE<br>SPEC-DEF-L1 | `skill-src/agents/monosashi-judge/claude.yaml`<br>`skill-src/agents/monosashi-judge/copilot.yaml` | `src/__tests__/self-conformance.test.ts` | — |
+| `ACC-CODEX-NOTE` | Codex では非実行・pack-only を指示で担保 | self-conformance.test<br>threat-model.md L1 | — | SPEC-DEF-L1<br>SPEC-A3 | `skill-src/agents/codex-preamble.md`<br>`skill-src/agents/monosashi-judge/codex.toml`<br>`scripts/build-skill.mjs` | `src/__tests__/self-conformance.test.ts` | — |
 | `ACC-GOVERNOR-ABORT` | 自律度上限超過で ABORT(暴走防止) | mono-governor.test<br>reliability.md | — | SPEC-A1<br>R-HARNESS | `src/mono.ts` | `src/__tests__/mono-governor.test.ts` | `governorCheck` |
 | `ACC-CLI-DEGRADE` | 例外は ERR一行+exit1 に縮退 | cli.test<br>serde-io.test<br>reliability.md | — | SPEC-DEF-L7<br>SPEC-G2 | `src/cli.ts`<br>`src/serde.ts` | `src/__tests__/cli.test.ts`<br>`src/__tests__/serde-io.test.ts` | `runCli` |
 | `ACC-TOON-ROUNDTRIP` | TOON は値等価で round-trip | serde.test | — | SPEC-DEF-L7 | `src/serde.ts` | `src/__tests__/serde.test.ts` | `toonParse`<br>`toonStringify` |

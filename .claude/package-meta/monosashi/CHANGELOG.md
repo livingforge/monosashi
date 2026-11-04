@@ -11,7 +11,7 @@ This file is the **pack catalog** entry (`package-meta/monosashi/CHANGELOG.md`) 
 | Axis | Current | Source of truth | Surfaced in | Changes when… |
 |---|---|---|---|---|
 | **Rubric version** | `v3.1` | `RUBRIC.version` (`src/rubric.ts`) | `scripts/rubric.toon`, `plan.rubricVersion`, every report header | a criterion / level definition / track / weight profile **or tie-break anchor (§7)** changes |
-| **Toolchain version** | `0.4.16` | `package.json` `version` | `provenance.toolVersion` on `inventory.toon` / `plan.toon` / `scoreboard.toon` (best-effort) | a tool's CLI flags, TOON schema, or pipeline behaviour changes |
+| **Toolchain version** | `0.5.0` | `package.json` `version` | `provenance.toolVersion` on `inventory.toon` / `plan.toon` / `scoreboard.toon` (best-effort) | a tool's CLI flags, TOON schema, or pipeline behaviour changes |
 
 The rubric can stay `v3` across several toolchain releases (the criteria are stable while the implementation evolves), and a toolchain release can ship without touching the rubric. Keeping them separate is deliberate — conflating them is the drift K4 warns about.
 
@@ -47,7 +47,7 @@ Rule of thumb: **schemas.md is the contract; this file is the history + version 
 
 ## Governance & lifecycle
 
-- **Owner / source of truth**: this repository. Source is `src/*.ts` + `skill-src/` (agents `body.md` + per-platform YAML, `SKILL.md`, `docs/`, pack metadata `packs/<pack>/`); the shipped `.claude/` and `.github/` trees are **build artifacts** of `npm run build` — never hand-edit them.
+- **Owner / source of truth**: this repository. Source is `src/*.ts` + `skill-src/` (agents `body.md` + per-platform YAML, `SKILL.md`, `docs/`, pack metadata `packs/<pack>/`); the shipped `.claude/`, `.github/`, `.agents/` and `.codex/` trees are **build artifacts** of `npm run build` — never hand-edit them.
 - **Versioning**: semver on the toolchain (`package.json`), an explicit rubric tag (`v3.1`) on the criteria. Both recorded in the release history below.
 - **Lifecycle stage**: pre-1.0 (`0.x`) — additive changes are expected; breaking changes are allowed at minor bumps but must be called out below. The rubric (`v3.x`) is the stable contract evaluators rely on.
 - **Deprecation policy**: a removed/renamed CLI flag or schema field is listed under a "Deprecated" / "Removed" heading at least one minor release before removal where feasible. Mechanically-derived fields (e.g. `plan.m2`) and provenance keys are additive and never silently repurposed.
@@ -58,6 +58,29 @@ Rule of thumb: **schemas.md is the contract; this file is the history + version 
 ## Release history
 
 The format is loosely [Keep a Changelog](https://keepachangelog.com/). Dates are ISO-8601.
+
+### [0.5.0] — 2026-11-04
+
+Rubric: **v3.1** (unchanged). **Codex support: the skill and the four reader agents now ship for Codex**, alongside Claude Code and GitHub Copilot, from the same source.
+
+#### Added
+- **`.agents/skills/monosashi-eval/` + `.agents/package-meta/monosashi/`** — the skill bundle and pack catalog, in the directory Codex scans for repository skills. Same content as the `.claude/` and `.github/` copies.
+- **`.codex/agents/monosashi-{surveyor,judge,profiler,gatherer}.toml`** — Codex custom agents. `build-skill.mjs` combines each agent's new `skill-src/agents/<name>/codex.toml` (name, description, `[features]` that turn off apps / plugins / memories / permission requests) with `developer_instructions` = `skill-src/agents/codex-preamble.md` + the shared `body.md`.
+- **`codex-preamble.md`** — the Codex platform note: maps the Claude tool names in `body.md` (`Read` / `Glob` / `Grep` / `Write`) onto read-only shell commands and `apply_patch`, and restates the limits Codex cannot grant per agent (no execution, no spawning, and for the judge no `rg` / `find` scans).
+- **`inventory`** — `enumerateArtifacts` now recognises Codex custom agents (`agents/<name>.toml`, the `.codex/agents/` layout) as agents. `.agents/skills/<name>/SKILL.md` was already detected as a skill.
+- **Tests** — `self-conformance.test.ts` gains three Codex checks: every worker ships a `codex.toml` and the conductor does not; worker manifests declare "never executes" and set none of `developer_instructions` / `sandbox_mode` / `approval_policy`; the platform note carries the no-execute, no-spawn and pack-only rules. `inventory.test.ts` covers the Codex layout. Traceability gains `ACC-CODEX-NOTE`.
+
+#### Changed
+- **`SKILL.md`** — an *On Codex* paragraph: the skill dir, spawning the custom agent named in `SPAWN:`, no conductor (run the loop from the main session), and that the limits are carried by instructions, not tool grants.
+- **`threat-model.md`** — L1 and T10 record the Codex exception as a known gap.
+- **`README.md`, `reproducibility.md`, `dependencies.md`, governance line above** — list the `.agents/` and `.codex/` build outputs. `ACC-JUDGE-PACKONLY` now names Claude Code / Copilot instead of "both platforms".
+
+#### Notes
+- **No `monosashi-conductor` for Codex.** The conductor's job is to spawn the judges; on Codex the main session does that through the skill.
+- **The static-read-only boundary is weaker on Codex.** A custom agent keeps the shell (its only way to read files) and inherits the parent session's sandbox and approval policy, which an agent file cannot override. Run Codex with `workspace-write` so `mono` can write `eval-out/`.
+- Toolchain **0.4.16 → 0.5.0** (both `package.json`s): a new distribution target; no rubric / criterion / level / weight / anchor change, no tool CLI-flag or TOON-schema change. Existing Claude Code and Copilot outputs are unchanged apart from the SKILL.md paragraph and the catalog docs.
+
+---
 
 ### [0.4.16] — 2026-06-10
 

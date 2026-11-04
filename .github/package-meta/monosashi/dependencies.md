@@ -88,7 +88,7 @@ The distributed skill bundle is produced by `npm run build` → `build-skill.mjs
 
 - The adversarial-fixture live injection payload is **excluded** from the distributed pack (slot replaced by `OMITTED.md`) — see [threat-model.md](./threat-model.md) T11.
 - The vendored TOON codec is **asserted as patched** before being copied into the bundle.
-- The `.claude/` and `.github/` trees are built deterministically from committed source.
+- The `.claude/`, `.github/`, `.agents/` and `.codex/` trees are built deterministically from committed source.
 
 **What is not controlled**: a consumer receiving the distributed pack has **no independent way to verify it matches the repository source** — there is no checksum file, release signature, or out-of-band hash. The build is reproducible from a clean checkout (see [reproducibility.md](./reproducibility.md) — *Reproduce from a clean checkout*), but that requires building yourself rather than verifying a received artifact.
 

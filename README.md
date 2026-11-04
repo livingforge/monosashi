@@ -45,10 +45,12 @@ monosashi は、AI成果物一式（コード・設定・プロンプト・ド�
 | パス | 内容 |
 |---|---|
 | `.claude/` | Claude Code 向け配布物。判定エージェント群（`agents/monosashi/`）、`monosashi-eval` スキル（`skills/monosashi-eval/`。ツール一式・ルーブリック・docs）、パックカタログ（`package-meta/monosashi/`。運用・管理規約）。 |
-| `.github/` | 上記と同一内容のミラー配布。 |
+| `.github/` | GitHub Copilot 向け。上記と同一内容のミラー配布（エージェントは `agents/*.agent.md`）。 |
+| `.agents/` | Codex 向けのスキル（`skills/monosashi-eval/`）とパックカタログ（`package-meta/monosashi/`）。`.claude/` と同一内容。 |
+| `.codex/` | Codex 向けの判定エージェント群（`agents/*.toml`。surveyor / judge / profiler / gatherer）。 |
 | `eval/` | 評価の適用例。monosashi を実エージェント（経費精算）および monosashi 自身に適用した **スコアカード** と、静的評価のフィードバックが実行時品質に与える影響を測定した **実証レポート**（[eval/dynamic/REPORT.md](eval/dynamic/REPORT.md)）。 |
 
-`.claude/` と `.github/` はビルドで生成される配布物である（元の `src/*.ts` および `skill-src/` は本リポジトリに含まない）。配布物は `node scripts/*.mjs` でそのまま動作し、追加インストールを要しない（TOON コーデックは `scripts/toon-vendor.mjs` に同梱）。
+`.claude/`・`.github/`・`.agents/`・`.codex/` はビルドで生成される配布物である（元の `src/*.ts` および `skill-src/` は本リポジトリに含まない）。配布物は `node scripts/*.mjs` でそのまま動作し、追加インストールを要しない（TOON コーデックは `scripts/toon-vendor.mjs` に同梱）。
 
 ---
 
@@ -75,6 +77,17 @@ claude --agent monosashi-conductor
 以降、エージェントがインベントリ → 読解 → トラック適用 → 採点 → 集計の多段処理を自動で進める。最終的に、トラック・領域別レーダーチャート、M2 乖離フラグ、主要指標、項目ごとの根拠と証拠を収めた自己完結型 HTML レポート（`scoreboard.html`）のパスと一行要約を返す。出力先や判定役の呼び出しはすべてエージェント内部で処理されるため、コマンドを個別に構成する必要はない。
 
 > メイン会話から直接実行する場合は、`monosashi-eval` スキルを呼び出すことで同一処理を実行できる（判定役は深さ1のサブエージェントとして起動する）。ただし `monosashi-conductor` 自体を *サブエージェントとして* 呼び出してはならない。Claude Code ではサブエージェントがさらにサブエージェントを起動できず、判定処理が動作しないまま静かに失敗するためである。
+
+### Codex で使う場合
+
+Codex には `monosashi-conductor` を配布していない。メインのセッションで `monosashi-eval` スキルを呼び出して実行する。`mono` が `SPAWN: <エージェント名>` を出力するたびに、`.codex/agents/` にある同名のカスタムエージェントを起動する。
+
+```
+$monosashi-eval <評価対象のフォルダパス（各自で記載）> を評価して
+```
+
+- `mono` が `eval-out/` に書き込めるよう、sandbox は `workspace-write` で起動する。
+- Codex はエージェントごとにツールを外せない。そのため、判定役の「実行しない」「対象を再走査しない」という制約は、各エージェントの指示文に書いたルールで守らせている（Claude Code / Copilot ではツール権限で強制している）。詳細は [threat-model.md](.agents/package-meta/monosashi/threat-model.md) の L1 を参照。
 
 ### 評価プロセス
 

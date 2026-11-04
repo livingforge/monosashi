@@ -31,6 +31,17 @@ test("enumerateArtifacts detects the GitHub *.agent.md suffix layout", () => {
     assert.equal(arts.length, 1);
     assert.equal(arts[0].type, "agent");
 });
+test("enumerateArtifacts detects Codex custom agents (.codex/agents/<name>.toml) and the .agents/skills layout", () => {
+    const arts = enumerateArtifacts([
+        ".codex/agents/monosashi-judge.toml",
+        ".agents/skills/monosashi-eval/SKILL.md",
+        ".agents/skills/monosashi-eval/package.json",
+    ]);
+    assert.deepEqual(arts.filter((a) => a.type === "agent").map((a) => a.path), [".codex/agents/monosashi-judge.toml"]);
+    assert.equal(arts.filter((a) => a.type === "skill").length, 1);
+    // A TOML that is not directly in an agents/ dir is config, not an agent.
+    assert.equal(enumerateArtifacts([".codex/config.toml", "agents/monosashi/pack.toml"]).length, 0);
+});
 test("enumerateArtifacts detects a skill via skills/<name>/SKILL.md", () => {
     const arts = enumerateArtifacts(["skills/monosashi-eval/SKILL.md", "skills/monosashi-eval/scripts/inventory.mjs"]);
     const skill = arts.find((a) => a.type === "skill");
