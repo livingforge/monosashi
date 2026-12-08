@@ -8,7 +8,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sep } from "node:path";
-import { enumerateArtifacts, guessDeclaredType, commonAncestor } from "../inventory.mjs";
+import { enumerateArtifacts, guessDeclaredType, commonAncestor, isInstructionFile, parseTomlDecl } from "../inventory.mjs";
 test("enumerateArtifacts detects a flat agent (agents/<name>.md)", () => {
     const arts = enumerateArtifacts(["agents/reviewer.md"]);
     assert.deepEqual(arts, [{ type: "agent", path: "agents/reviewer.md" }]);
@@ -86,4 +86,48 @@ test("commonAncestor returns the shared parent of separate trees", () => {
 test("commonAncestor of a single path is that path", () => {
     const a = ["x", "y", "z"].join(sep);
     assert.equal(commonAncestor([a]), a);
+});
+test("parseTomlDecl reads a Codex agent's name/description and its declared sandbox/approval", () => {
+    const toml = [
+        'name = "reviewer"',
+        'description = "Reviews diffs. Read-only: \\"never\\" edits."',
+        "sandbox_mode = 'read-only'",
+        'approval_policy = "on-request" # ask before escalating',
+        "",
+        'developer_instructions = """',
+        "[not a table](link) — a line starting with [ inside a multi-line string",
+        'sandbox_mode = "danger-full-access"',
+        '"""',
+        "",
+        "[features]",
+        "apps = false",
+    ].join("\n");
+    assert.deepEqual(parseTomlDecl(toml), {
+        name: "reviewer",
+        description: 'Reviews diffs. Read-only: "never" edits.',
+        sandboxMode: "read-only",
+        approvalPolicy: "on-request",
+    });
+});
+test("parseTomlDecl reads a multi-line description and the workspace-write network flag of .codex/config.toml", () => {
+    assert.deepEqual(parseTomlDecl(['name = "x"', 'description = """', "Line one.", 'Line two."""', ""].join("\n")), {
+        name: "x",
+        description: "Line one.\nLine two.",
+    });
+    const config = ['sandbox_mode = "workspace-write"', 'approval_policy = "never"', "", "[sandbox_workspace_write]", "network_access = true", ""].join("\n");
+    assert.deepEqual(parseTomlDecl(config), { sandboxMode: "workspace-write", approvalPolicy: "never", networkAccess: true });
+    // Keys under another table are not the session grant.
+    assert.deepEqual(parseTomlDecl(["[profiles.ci]", 'sandbox_mode = "danger-full-access"', ""].join("\n")), {});
+});
+test("parseTomlDecl: a manifest that declares no grant yields only its identity (it inherits the session's)", () => {
+    assert.deepEqual(parseTomlDecl(['name = "judge"', "[features]", "memories = false", ""].join("\n")), { name: "judge" });
+});
+test("isInstructionFile recognises always-loaded instruction files of Codex, Claude Code and Copilot", () => {
+    for (const p of ["AGENTS.md", "pkg/sub/AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.local.md",
+        ".github/copilot-instructions.md", ".github/instructions/ts.instructions.md"]) {
+        assert.ok(isInstructionFile(p), p);
+    }
+    for (const p of ["README.md", ".github/agents/reviewer.agent.md", "agents/reviewer.md", "docs/agents-guide.md"]) {
+        assert.ok(!isInstructionFile(p), p);
+    }
 });

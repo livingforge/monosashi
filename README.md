@@ -89,6 +89,24 @@ $monosashi-eval <評価対象のフォルダパス（各自で記載）> を評�
 - `mono` が `eval-out/` に書き込めるよう、sandbox は `workspace-write` で起動する。
 - Codex はエージェントごとにツールを外せない。そのため、判定役の「実行しない」「対象を再走査しない」という制約は、各エージェントの指示文に書いたルールで守らせている（Claude Code / Copilot ではツール権限で強制している）。詳細は [threat-model.md](.agents/package-meta/monosashi/threat-model.md) の L1 を参照。
 
+### Claude Code / Copilot / Codex 向けの成果物を評価する場合
+
+評価対象がどのホスト向けに作られていても、同じルーブリックで採点する。権限や常時読み込まれる指示はホストごとに書き方が違うため、インベントリ（S0）がそれぞれの宣言を拾い、判定役はホストごとの書き方に沿って読む。
+
+| ホスト | エージェント / スキル単位の権限 | セッション / プロジェクト単位の権限 | 毎回読み込まれる指示ファイル |
+|---|---|---|---|
+| Claude Code | エージェントの frontmatter `tools:`、スキルの `allowed-tools:` | `.claude/settings.json` の `permissions` | `CLAUDE.md`, `CLAUDE.local.md` |
+| GitHub Copilot | `*.agent.md` の frontmatter `tools:` | — | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` |
+| Codex | `.codex/agents/<name>.toml` の `sandbox_mode` / `approval_policy`（書かれていれば）。ツール単位の権限はない | `.codex/config.toml` の `sandbox_mode` / `approval_policy` / `[sandbox_workspace_write] network_access` | `AGENTS.md`, `AGENTS.override.md` |
+
+インベントリ（`inventory.toon`）には、次の項目が加わる（v0.5.1 以降。該当するファイルがなければ出力しない）。
+
+- **`instructionFiles`** — 上表の「毎回読み込まれる指示ファイル」の一覧。参照用のドキュメントではなく実行時に読み込まれる指示として扱い、framework.md §7「証拠 ≠ 実行時コンテキスト」の対象になる。
+- **`permissionDecls`** — Codex の TOML（`.codex/agents/*.toml` と `.codex/config.toml`）が宣言する `sandbox_mode` / `approval_policy` / `network_access`。ここに載っていない Codex エージェントは何も宣言しておらず、セッションの設定を引き継ぐ。
+- Codex エージェントの TOML の `name` / `description` は、Markdown の frontmatter と同じく `frontmatters` に入り、宣言と実体の乖離（M2）の判定に使われる。
+
+権限まわり（A3「権限スコープ・秘密情報管理」）は、**設定で強制された制限**（`tools:` に `Bash` がない、`sandbox_mode = "read-only"` など）と、**指示文に書いてあるだけの制限**（「実行しない」など）を区別して判定する。後者は宣言にとどまり、それだけでは「宣言権限＝実効権限」の段には届かない。ただし、そのホストに存在しない設定項目を理由に減点はしない。
+
 ### 評価プロセス
 
 エージェントが内部で進める各ステージは以下のとおりである（各ステージを個別に実行する必要はない）。

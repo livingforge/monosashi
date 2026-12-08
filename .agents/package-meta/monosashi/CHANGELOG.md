@@ -11,7 +11,7 @@ This file is the **pack catalog** entry (`package-meta/monosashi/CHANGELOG.md`) 
 | Axis | Current | Source of truth | Surfaced in | Changes when… |
 |---|---|---|---|---|
 | **Rubric version** | `v3.1` | `RUBRIC.version` (`src/rubric.ts`) | `scripts/rubric.toon`, `plan.rubricVersion`, every report header | a criterion / level definition / track / weight profile **or tie-break anchor (§7)** changes |
-| **Toolchain version** | `0.5.0` | `package.json` `version` | `provenance.toolVersion` on `inventory.toon` / `plan.toon` / `scoreboard.toon` (best-effort) | a tool's CLI flags, TOON schema, or pipeline behaviour changes |
+| **Toolchain version** | `0.5.1` | `package.json` `version` | `provenance.toolVersion` on `inventory.toon` / `plan.toon` / `scoreboard.toon` (best-effort) | a tool's CLI flags, TOON schema, or pipeline behaviour changes |
 
 The rubric can stay `v3` across several toolchain releases (the criteria are stable while the implementation evolves), and a toolchain release can ship without touching the rubric. Keeping them separate is deliberate — conflating them is the drift K4 warns about.
 
@@ -58,6 +58,27 @@ Rule of thumb: **schemas.md is the contract; this file is the history + version 
 ## Release history
 
 The format is loosely [Keep a Changelog](https://keepachangelog.com/). Dates are ISO-8601.
+
+### [0.5.1] — 2026-12-08
+
+Rubric: **v3.1** (unchanged). **Codex-built artifacts are now read on their own terms**: inventory picks up what a Codex bundle declares, and the reader agents know where each host declares its grants. Three gaps found while checking Codex support are closed.
+
+#### Added
+- **`inventory` — Codex agent identity.** The top-level `name` / `description` of a Codex agent manifest (`agents/<name>.toml`, the `.codex/agents/` layout) now go into `frontmatters`, the same as markdown frontmatter, so `declaredType` and M2 see a Codex agent's declaration. A small TOML reader (`parseTomlDecl`) consumes multi-line strings whole, so a line starting with `[` inside `developer_instructions = """…"""` is not taken for a table header.
+- **`inventory.permissionDecls`** (only when non-empty) — the Codex grant declarations: `{path, platform:"codex", sandboxMode?, approvalPolicy?, networkAccess?}` from agent TOMLs and `.codex/config.toml` (`sandbox_mode`, `approval_policy`, `[sandbox_workspace_write] network_access`). A Codex agent that does not appear in it declares nothing and inherits the session's settings.
+- **`inventory.instructionFiles`** (only when non-empty) — the instruction files the host loads into every session: `AGENTS.md` / `AGENTS.override.md` (Codex), `CLAUDE.md` / `CLAUDE.local.md` (Claude Code), `copilot-instructions.md` and `*.instructions.md` (Copilot). Before this they were plain docs.
+- **Reader agents — a *Platform declarations* section** in `monosashi-surveyor`, `monosashi-gatherer` and `monosashi-profiler`: a table of where Claude Code / Copilot / Codex declare per-agent grants, session grants and always-loaded instructions, plus two reading rules. (1) A limit backed by a grant field (`tools:` without `Bash`, `sandbox_mode = "read-only"`, `network_access = false`) is `[mechanism]`; the same limit carried only by prose is `[claim]`, and the gap between the two is an A3 `limits:` candidate. `danger-full-access`, or `approval_policy = "never"` with network on, counts as unbounded for `riskSurface`. (2) Instruction files are runtime context, not reference docs.
+- **`monosashi-judge` — an A3 discipline bullet:** an instruction-only limit is a declared scope, not an enforced one. Judge each bundle on its own host's grant mechanism and do not dock it for a field the host does not offer.
+- **Tests** — `inventory.test.ts` covers `parseTomlDecl` (identity, quoted and multi-line strings, the config table, a key under another table, an agent with no grant) and `isInstructionFile`. Traceability gains `ACC-PLATFORM-DECL`.
+
+#### Changed
+- **`framework.md` §7 (evidence ≠ context)** — one new bullet: always-loaded instruction files count as runtime prompt, and a limit stated there is only a declaration unless a grant setting backs it.
+- **`docs/tools.md`** — the S0 section documents `instructionFiles`, `permissionDecls` and the Codex `frontmatters` entries.
+#### Fixed
+- **`npm run zip`** (`scripts/zip.mjs`) now packs `.agents/` and `.codex/` as well. Since 0.5.0 it had packed only `.claude/` and `.github/`, so `monosashi.zip` carried no Codex distribution.
+
+#### Version
+- Toolchain **0.5.0 → 0.5.1** (both `package.json`s): additive inventory TOON keys. Both new keys are left out when empty, so the inventory of a bundle with no Codex TOML and no instruction file is unchanged. Rubric, criteria, levels, weights and anchors are unchanged.
 
 ### [0.5.0] — 2026-11-04
 

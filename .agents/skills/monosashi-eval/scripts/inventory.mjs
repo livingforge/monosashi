@@ -2,7 +2,10 @@
 // categorises each file, and surfaces mechanical *signals* (has code path? tests?
 // eval data? frontmatter declaration?) that the profiler uses as evidence in S1. It also emits
 // a per-markdown heading *outline* (read-map, idea ③) so the single-read surveyor/gatherer can
-// locate candidate sections directly instead of relying on scrolling.
+// locate candidate sections directly instead of relying on scrolling. Codex agent manifests
+// (.codex/agents/*.toml) contribute their name/description to `frontmatters`; the always-loaded
+// instruction files (AGENTS.md, CLAUDE.md, …) are listed as `instructionFiles`; and the Codex
+// sandbox/approval declarations (agent TOML + .codex/config.toml) as `permissionDecls`.
 // This does NOT classify the artifact — it only gathers facts deterministically.
 //
 // Usage: node inventory.mjs <targetDir> [<targetDir2> ...] [--run-id <id>]
@@ -107,6 +110,95 @@ function readFrontmatter(abs) {
             fm[kv[1]] = kv[2].trim().replace(/^["']|["']$/g, "");
     }
     return Object.keys(fm).length ? fm : null;
+}
+/** Codex custom agent manifest (`.codex/agents/<name>.toml`, flat in an `agents/` dir) — the
+ *  same shape `enumerateArtifacts` treats as an agent. */
+const CODEX_AGENT_TOML = /(^|\/)agents\/[^/]+\.toml$/i;
+/** Codex project/session config — the session-level sandbox and approval grant. */
+const CODEX_CONFIG_TOML = /(^|\/)\.codex\/config\.toml$/i;
+/** Always-loaded project instruction files: injected into every session's context by the host
+ *  (Codex `AGENTS.md` / `AGENTS.override.md`, Claude Code `CLAUDE.md` / `CLAUDE.local.md`, GitHub
+ *  Copilot `copilot-instructions.md` and path-scoped `*.instructions.md`). They are runtime
+ *  context, not reference docs — which is what makes them worth listing separately. */
+const INSTRUCTION_FILE = /(^|\/)(agents(\.override)?\.md|claude(\.local)?\.md|copilot-instructions\.md|[^/]+\.instructions\.md)$/i;
+export function isInstructionFile(relPath) {
+    return INSTRUCTION_FILE.test(relPath.split(sep).join("/"));
+}
+/** Minimal TOML reader for the handful of keys inventory needs: `name`, `description`,
+ *  `sandbox_mode`, `approval_policy` at top level and `network_access` in
+ *  `[sandbox_workspace_write]`. Multi-line strings are consumed whole, so a `[` that starts a line
+ *  inside `developer_instructions = """…"""` is never mistaken for a table header. Not a general
+ *  TOML parser: unknown value shapes are kept as raw text. */
+export function parseTomlDecl(text) {
+    const lines = text.replace(/\r\n/g, "\n").split("\n");
+    const out = {};
+    let table = "";
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const header = line.match(/^\s*\[\[?\s*([^\]]+?)\s*\]\]?\s*(#.*)?$/);
+        if (header) {
+            table = header[1].replace(/["']/g, "");
+            continue;
+        }
+        const kv = line.match(/^\s*([A-Za-z0-9_.-]+)\s*=\s*(.*)$/);
+        if (!kv)
+            continue;
+        const key = kv[1];
+        let raw = kv[2];
+        let value;
+        const ml = raw.match(/^("""|''')/);
+        if (ml) {
+            const delim = ml[1];
+            let body = raw.slice(3);
+            while (!body.includes(delim) && i + 1 < lines.length)
+                body += "\n" + lines[++i];
+            const end = body.indexOf(delim);
+            value = (end >= 0 ? body.slice(0, end) : body).replace(/^\n/, "");
+            if (delim === '"""')
+                value = unescapeBasic(value.replace(/\\\n\s*/g, ""));
+        }
+        else if (raw.startsWith('"')) {
+            const m = raw.match(/^"((?:[^"\\]|\\.)*)"/);
+            value = m ? unescapeBasic(m[1]) : raw;
+        }
+        else if (raw.startsWith("'")) {
+            const m = raw.match(/^'([^']*)'/);
+            value = m ? m[1] : raw;
+        }
+        else {
+            raw = raw.replace(/\s+#.*$/, "").trim();
+            value = raw === "true" ? true : raw === "false" ? false : raw;
+        }
+        if (table === "") {
+            if (key === "name" && typeof value === "string")
+                out.name = value.trim();
+            else if (key === "description" && typeof value === "string")
+                out.description = value.trim();
+            else if (key === "sandbox_mode")
+                out.sandboxMode = String(value);
+            else if (key === "approval_policy")
+                out.approvalPolicy = String(value);
+        }
+        else if (table === "sandbox_workspace_write" && key === "network_access" && typeof value === "boolean") {
+            out.networkAccess = value;
+        }
+    }
+    return out;
+}
+function unescapeBasic(s) {
+    return s.replace(/\\(u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|.)/g, (_, e) => {
+        if (e[0] === "u" || e[0] === "U")
+            return String.fromCodePoint(parseInt(e.slice(1), 16));
+        return { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", '"': '"', "\\": "\\" }[e] ?? "\\" + e;
+    });
+}
+function readTomlDecl(abs) {
+    try {
+        return parseTomlDecl(readFileSync(abs, "utf8"));
+    }
+    catch {
+        return null;
+    }
 }
 /** Longest shared leading path segment of several absolute paths — the dir to record file
  *  paths relative to when multiple roots are bundled, so each root's distinguishing structure
@@ -218,6 +310,8 @@ export function main(argv = process.argv.slice(2)) {
     const files = [];
     const frontmatters = [];
     const outlines = [];
+    const instructionFiles = [];
+    const permissionDecls = [];
     for (const target of targets) {
         const st = statSync(target);
         const roots = st.isDirectory() ? [...walk(target, target)] : [target];
@@ -241,6 +335,20 @@ export function main(argv = process.argv.slice(2)) {
                 const headings = readOutline(abs);
                 if (headings.length)
                     outlines.push({ path: relPath, headings });
+                if (isInstructionFile(relPath))
+                    instructionFiles.push(relPath);
+            }
+            if (ext === ".toml" && (CODEX_AGENT_TOML.test(relPath) || CODEX_CONFIG_TOML.test(relPath))) {
+                const decl = readTomlDecl(abs);
+                if (decl) {
+                    const { name, description, ...grant } = decl;
+                    // A Codex agent manifest's name/description is its declaration header, the TOML
+                    // counterpart of markdown frontmatter (feeds declaredType / M2 the same way).
+                    if (CODEX_AGENT_TOML.test(relPath) && (name || description))
+                        frontmatters.push({ path: relPath, ...(name ? { name } : {}), ...(description ? { description } : {}) });
+                    if (Object.keys(grant).length)
+                        permissionDecls.push({ path: relPath, platform: "codex", ...grant });
+                }
             }
         }
     }
@@ -274,9 +382,12 @@ export function main(argv = process.argv.slice(2)) {
         counts,
         signals,
         frontmatters,
+        // Emitted only when present, so a bundle without them keeps its old inventory shape.
+        ...(instructionFiles.length ? { instructionFiles: instructionFiles.sort() } : {}),
+        ...(permissionDecls.length ? { permissionDecls: permissionDecls.sort((a, b) => a.path.localeCompare(b.path)) } : {}),
         files: files.sort((a, b) => a.path.localeCompare(b.path)),
         outlines: outlines.sort((a, b) => a.path.localeCompare(b.path)),
-        note: "これは静的インベントリ。能力軸の判定(S1)は profiler が証拠付きで行う。artifacts/recommendedScope はスコープ決定の補助で、種別判定そのものではない。outlines は各 md の見出し+行番号(read-map): surveyor/gatherer が候補節(例: K3 の誤用例/対比節)をスクロール頼みでなく直接特定するための索引。",
+        note: "これは静的インベントリ。能力軸の判定(S1)は profiler が証拠付きで行う。artifacts/recommendedScope はスコープ決定の補助で、種別判定そのものではない。outlines は各 md の見出し+行番号(read-map): surveyor/gatherer が候補節(例: K3 の誤用例/対比節)をスクロール頼みでなく直接特定するための索引。instructionFiles は毎セッション自動で読み込まれる指示ファイル(AGENTS.md / CLAUDE.md / copilot-instructions.md 等)で、参照 doc ではなく実行時コンテキスト。permissionDecls は Codex TOML(.codex/agents/*.toml, .codex/config.toml)が宣言する sandbox_mode / approval_policy / network_access で、ここに無い Codex エージェントは何も宣言せずセッションの設定を継承する。",
     };
     process.stdout.write(toonStringify(out) + "\n");
     cliOk("inventory", `${files.length} files, declared=${out.guessedDeclaredType ?? "?"}, multiArtifact=${multiArtifact}`);

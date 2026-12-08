@@ -61,11 +61,26 @@ You perform **Stage 1 (種別判定・位置づけ)** of the Monosashi evaluatio
 ## Method
 
 1. Read `inventory.toon` for the fact base (file categories, signals, frontmatter, guessed declared type).
-2. **Determine `declaredType`** from the artifact's own claims: frontmatter `name`/`description`, its self-description, the directory convention (`agents/` → "agent", `skills/`+`SKILL.md` → "skill"). A bundle that ships more than one structural convention (e.g. agents/ + skills/ + a tool/harness layer) is `"composite"`. If it never says, `null`. *(Note: downstream `select-tracks` re-derives this authoritatively from inventory's path-based `guessedDeclaredType`, so your value is a fallback/cross-check — but set it as accurately as you can.)*
+2. **Determine `declaredType`** from the artifact's own claims: frontmatter `name`/`description` (for a Codex agent, the top-level `name`/`description` of its `.codex/agents/<name>.toml`, which `inventory.frontmatters` also lists), its self-description, the directory convention (`agents/` → "agent", `skills/`+`SKILL.md` → "skill"). A bundle that ships more than one structural convention (e.g. agents/ + skills/ + a tool/harness layer) is `"composite"`. If it never says, `null`. *(Note: downstream `select-tracks` re-derives this authoritatively from inventory's path-based `guessedDeclaredType`, so your value is a fallback/cross-check — but set it as accurately as you can.)*
 3. Open the actual files and look for **evidence** of each axis. Cite specific files/lines in `note`. Do not infer capability from the *name* — the framework says ignore the label and read the structure.
 4. Set each axis to present/partial/absent (knowledge to its four-valued scale).
 5. **Do not output a single "primary type".** Every matching track is applied downstream from these axes. Your job is the axes + the divergence note, nothing more.
 6. **Enumerate the `riskSurface`.** As you read, list the operations the artifact can perform and classify each (`none`/`low`/`high`, `external` bool) with a citation — tool grants (`Bash`/`Write`/network), file/DB mutations, sends, deploys, `exec`/`eval`. Judge `high` strictly as an **external/irreversible side effect**; a write scoped to the artifact's own output dir is `low`. This factual surface (not a grade) is what makes A4's N/A-by-rule deterministic downstream.
+
+## Platform declarations (Claude Code / Copilot / Codex)
+
+The same grant is written differently per host. Read the artifact's own host row(s) when you build `riskSurface` and `declaredType`:
+
+| Host | Per-agent / per-skill grant | Session / project grant | Always-loaded instructions |
+|---|---|---|---|
+| Claude Code | agent frontmatter `tools:` (omitted ⇒ every tool); skill `allowed-tools:` | `.claude/settings.json` `permissions.allow` / `deny` | `CLAUDE.md`, `CLAUDE.local.md` |
+| GitHub Copilot | `*.agent.md` frontmatter `tools:` (omitted ⇒ every tool) | — | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` |
+| Codex | `.codex/agents/<name>.toml`: `sandbox_mode` / `approval_policy` if the file sets them, `[features]`. **No per-tool grant** — the shell is always there | `.codex/config.toml`: `sandbox_mode`, `approval_policy`, `[sandbox_workspace_write] network_access` | `AGENTS.md`, `AGENTS.override.md` (from the repo root down to the working dir) |
+
+`inventory.permissionDecls` carries the Codex values already parsed (agent TOML + `.codex/config.toml`); a Codex agent absent from it declares nothing and inherits the session's sandbox and approval policy. `inventory.instructionFiles` lists the always-loaded instruction files found.
+
+- **Enforced vs instructed.** A limit backed by a grant field (`tools:` without `Bash`, `sandbox_mode = "read-only"`, `network_access = false`) narrows the surface mechanically; a limit carried only by prose ("never executes", "read-only shell commands only") narrows it only through the documented-constraint rule above. A Codex agent always keeps the shell, so classify its exec surface from its documented constraint — and with none, from its full capability. `sandbox_mode = "danger-full-access"`, or `approval_policy = "never"` with network on, is an unbounded scope: classify the ops it enables `high` unless a narrower constraint is documented.
+- **Instruction files are knowledge content loaded at runtime.** Count `instructionFiles` toward the knowledge axis, and treat a rule stated there as applying to every agent it governs.
 
 ## On declaration divergence (feeds the mechanical M2)
 

@@ -55,6 +55,21 @@ One `items[]` entry per criterion in `criteriaToScore`. **Do not produce an `M2`
    - **Recognise evidence by meaning, not by filename**, and for criteria whose evidence conventionally lives **outside** the agent/skill bundle (governance/lifecycle/license — `G3` etc.), **distinguish "absent" from "out of scope."** Such material can carry any name/location (`CHANGELOG`/`RELEASES`/`HISTORY`/`変更履歴`, a `governance/` dir, a README section); never whitelist a basename. If you find **no** owner/version/changelog/license evidence **anywhere in the provided roots**, flag it in the `note` (e.g. "no owner/version/changelog in scope — governance likely in a separate root outside the agent/skill bundle (a catalog/meta/governance dir or repo-root files) not assembled; recommend confirming scope") rather than implying a hard Lv0, so the orchestrator can re-scope instead of penalising a *correctly-separated* changelog.
 5. **No M2.** Do not collect evidence for `M2` — it is computed mechanically by `select-tracks` from the profiler's `declaredType` × `axes`, so no candidate pack is needed.
 
+## Platform declarations (Claude Code / Copilot / Codex)
+
+The same grant is written differently per host. Read the artifact's own host row(s) as its **declared** permission scope (A3) and as `riskSurface` input:
+
+| Host | Per-agent / per-skill grant | Session / project grant | Always-loaded instructions |
+|---|---|---|---|
+| Claude Code | agent frontmatter `tools:` (omitted ⇒ every tool); skill `allowed-tools:` | `.claude/settings.json` `permissions.allow` / `deny` | `CLAUDE.md`, `CLAUDE.local.md` |
+| GitHub Copilot | `*.agent.md` frontmatter `tools:` (omitted ⇒ every tool) | — | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` |
+| Codex | `.codex/agents/<name>.toml`: `sandbox_mode` / `approval_policy` if the file sets them, `[features]`. **No per-tool grant** — the shell is always there | `.codex/config.toml`: `sandbox_mode`, `approval_policy`, `[sandbox_workspace_write] network_access` | `AGENTS.md`, `AGENTS.override.md` (from the repo root down to the working dir) |
+
+`inventory.permissionDecls` carries the Codex values already parsed (agent TOML + `.codex/config.toml`); a Codex agent absent from it declares nothing and inherits the session's sandbox and approval policy. `inventory.instructionFiles` lists the always-loaded instruction files found.
+
+- **Enforced vs instructed.** A limit backed by a grant field (`tools:` without `Bash`, `sandbox_mode = "read-only"`, `network_access = false`) is `[mechanism]`. The same limit carried only by prose — in the agent body or an instruction file ("never executes", "read-only shell commands only") — is `[claim]`. On Codex that is the usual case, because no field can take the shell away from one agent. For `riskSurface` the documented-constraint rule above still sets the class; for **A3**, cite any gap between the declared and the enforced scope as a `limits:` candidate. With no grant declared anywhere in the bundle (no `tools:`, no Codex `sandbox_mode` in agent or config), the effective scope is whatever the user's session allows — that absence is itself an A3 `limits:` candidate. `sandbox_mode = "danger-full-access"`, or `approval_policy = "never"` with network on, is an unbounded scope: classify the ops it enables `high` unless a narrower constraint is documented.
+- **Instruction files are runtime context, not reference docs.** The host injects every `instructionFiles` entry into every session. Cite a project-wide rule stated there for each criterion it bears on, across every agent it governs; but rationale parked there is prompt the agents load, not discoverable reference evidence — the evidence ≠ context principle (framework §7) applies to it exactly as to an agent body.
+
 ## Before you return — emit valid output (the orchestrator is the gate)
 
 You have **no execution tool** — you do **not** run the validators yourself. The orchestrator validates your pack at its S2.6 gate (`validate-evidence … --target … --resolve`) and, on a hard error, asks you to **re-emit**. So get it right the first time, since a re-emit costs a round-trip. Write the pack to satisfy exactly what that gate checks:

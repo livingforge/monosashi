@@ -64,7 +64,14 @@ Walks the target, categorises files (code/config/doc/test/eval/data), and emits 
 and a guessed declared type. It also emits **`outlines`** — a per-markdown heading map
 (`{path, headings:[{line, depth, heading}]}`, fenced-code-aware) that is the surveyor/gatherer's
 **read-map**: it lets the single sweep *locate* candidate sections (e.g. a 誤用例/対比 section for
-K3) directly instead of relying on scrolling. These are *facts*, not a classification.
+K3) directly instead of relying on scrolling. A Codex agent manifest (`.codex/agents/<name>.toml`)
+contributes its top-level `name`/`description` to `frontmatters`. When present, it also emits
+**`instructionFiles`** — the always-loaded instruction files the host injects into every session
+(`AGENTS.md` / `AGENTS.override.md`, `CLAUDE.md` / `CLAUDE.local.md`, `copilot-instructions.md`,
+`*.instructions.md`) — and **`permissionDecls`** — the Codex grant declarations
+(`{path, platform:"codex", sandboxMode?, approvalPolicy?, networkAccess?}` from agent TOMLs and
+`.codex/config.toml`; a Codex agent absent from it declares nothing and inherits the session's).
+Both keys are omitted when empty. These are *facts*, not a classification.
 
 **Also at S0:** `node scripts/full-plan.mjs > full-plan.toon` emits **every** rubric criterion (no
 profile, no M2) as a **lightweight** entry — `{criterion, title, tags, lookFor}`, *without* the
